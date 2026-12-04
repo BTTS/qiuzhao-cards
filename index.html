@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>多线卡牌原型</title>
+<style>
+  :root{
+    --ink:#2B2B2B; --paper:#FBF7EC; --card:#FFFFFF; --line:#DCD6C6;
+    --red:#C0392B; --gold:#E0A800; --blue:#1F6FB2; --green:#2E7D4F; --dim:#7C7566;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--paper);color:var(--ink);
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;font-size:14px;line-height:1.6;}
+  #app{max-width:980px;margin:0 auto;padding:16px 16px 70px;}
+  h1{font-size:18px;font-weight:700;margin:0 0 3px;}
+  .sub{font-size:12px;color:var(--dim);margin-bottom:12px;}
+  #hud{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+  .hudbox{background:var(--card);border:2px solid var(--ink);border-radius:8px;padding:5px 12px;font-size:13px;}
+  .hudbox b{font-size:15px;}
+  .pips{letter-spacing:2px;font-size:15px;}
+  .pip{opacity:.25;} .pip.on{opacity:1;color:var(--red);}
+  details{background:var(--card);border:2px solid var(--ink);border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:13px;}
+  details summary{cursor:pointer;font-weight:700;}
+  details ul{margin:8px 0 4px;padding-left:20px;} details li{margin:4px 0;}
+  #lines{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;}
+  .line{background:var(--card);border:2px solid var(--ink);border-radius:10px;padding:10px 12px 12px;width:300px;}
+  .line.dead{opacity:.55;background:#F0EDE4;border-color:var(--red);}
+  .line.settled{border-color:var(--green);}
+  .line.slot-empty{border-style:dashed;border-color:#B9B2A0;background:#FAF8F2;}
+  .lhead{display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap;}
+  .lname{font-weight:700;font-size:15px;}
+  .tag{font-size:11px;padding:1px 7px;border-radius:999px;border:1.5px solid var(--ink);}
+  .tag.type{background:#E7F0E9;color:#1F5B38;border-color:#9DC3AC;}
+  .tag.live{background:#E6F1FB;color:#0C447C;border-color:#B5D4F4;}
+  .tag.settled{background:#E7F0E9;color:#1F5B38;border-color:#9DC3AC;}
+  .tag.dead{background:#FBE3DE;color:#8C2F19;border-color:#D9A596;}
+  .tag.head{background:#FFF0D2;color:#8A5A00;border-color:#E0BE72;}
+  .meter{margin:6px 0;}
+  .mrow{display:flex;justify-content:space-between;font-size:12px;margin-bottom:2px;}
+  .bar{height:12px;border:1.5px solid var(--ink);border-radius:6px;background:#F1EEE4;overflow:hidden;}
+  .bar i{display:block;height:100%;}
+  .bar.p i{background:var(--blue);} .bar.hp i{background:var(--green);}
+  .bar.hp.low i{background:var(--red);} .bar.foe i{background:var(--red);}
+  .stat{font-size:12px;color:var(--dim);margin-top:6px;}
+  .stat b{color:var(--ink);}
+  .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;}
+  button{font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;border:2px solid var(--ink);
+    border-radius:7px;background:#fff;color:var(--ink);padding:5px 11px;}
+  button:hover:not(:disabled){background:var(--gold);}
+  button:disabled{opacity:.35;cursor:not-allowed;}
+  button.primary{background:var(--ink);color:#fff;} button.primary:hover:not(:disabled){background:#000;}
+  button.settle{background:#E7F0E9;} button.danger{background:#FBE3DE;color:#8C2F19;}
+  #roundbar{margin:14px 0 8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+  #log{margin-top:12px;background:var(--card);border:2px solid var(--ink);border-radius:10px;
+    padding:9px 12px;height:140px;overflow-y:auto;font-size:12.5px;}
+  #log div{padding:1px 0;border-bottom:1px dotted #E6E1D3;}
+  .hint{font-size:12px;color:var(--dim);}
+  .hidden{display:none !important;}
+  .panel{background:var(--card);border:2px solid var(--ink);border-radius:10px;padding:10px 12px;margin:12px 0;}
+  .cards{display:flex;gap:9px;flex-wrap:wrap;margin-top:8px;}
+  .mcard{background:#fff;border:2px solid var(--ink);border-radius:9px;padding:8px 10px;width:236px;cursor:pointer;font-size:12.5px;}
+  .mcard:hover{background:#FFF6DD;}
+  .mcard b{display:block;font-size:13.5px;} .mcard .md{color:var(--dim);font-size:11.5px;}
+  .mcard .md.blk{display:block;margin-top:4px;color:var(--ink);}
+  .mcard.sel{background:#E6F1FB;border-width:3px;}
+  .slots{display:flex;gap:6px;margin:8px 0 2px;}
+  .slot{flex:1;min-height:32px;border:1.5px dashed #B9B2A0;border-radius:7px;font-size:11.5px;
+    display:flex;align-items:center;justify-content:center;text-align:center;padding:2px;color:var(--dim);background:#FAF8F2;}
+  .slot.has{border-style:solid;border-color:var(--ink);color:var(--ink);background:#FDF3D6;font-weight:700;}
+  .slot.pick{cursor:pointer;border-color:var(--ink);border-style:solid;background:#FFF6DD;color:var(--ink);font-weight:700;}
+  #battle{position:fixed;inset:0;background:rgba(43,43,43,.62);display:flex;align-items:center;justify-content:center;padding:12px;z-index:40;}
+  .bpanel{background:#fff;border:2.5px solid var(--ink);border-radius:12px;padding:14px 16px;width:660px;max-width:100%;max-height:94vh;overflow-y:auto;}
+  .bhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;}
+  .bhead h3{margin:0;font-size:16px;}
+  .box{position:relative;margin:9px 0;padding:6px 9px;border:2px solid var(--ink);border-radius:9px;}
+  .box.foe{background:#FBE3DE;} .box.me{background:#E6F1FB;}
+  .box .mrow span{font-weight:700;}
+  .floater{position:absolute;left:50%;top:2px;transform:translateX(-50%);font-weight:700;font-size:19px;
+    pointer-events:none;animation:floatup .95s ease-out forwards;z-index:3;}
+  .floater.hit-foe{color:var(--red);}
+  .floater.hit-me{color:#8C2F19;}
+  @keyframes floatup{0%{opacity:0;transform:translate(-50%,8px);}18%{opacity:1;}
+    100%{opacity:0;transform:translate(-50%,-28px);}}
+  .hand{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;}
+  .card{width:108px;min-height:70px;border:2px solid var(--ink);border-radius:9px;background:#fff;
+    padding:7px 8px;cursor:pointer;}
+  .card:hover{background:#FDF3D6;}
+  .card .cn{font-weight:700;font-size:13px;}
+  .card .ce{font-size:11.5px;line-height:1.35;}
+  .card.skill{background:#FAEEDA;}
+  #result{position:fixed;inset:0;background:rgba(43,43,43,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50;}
+  #result .box2{background:#fff;border:2.5px solid var(--ink);border-radius:12px;padding:18px 20px;max-width:540px;width:100%;max-height:92vh;overflow-y:auto;}
+  #result h2{margin:0 0 4px;font-size:20px;} #result .big{font-size:30px;font-weight:700;color:var(--red);margin:4px 0 10px;}
+  #result ul{padding-left:20px;margin:6px 0 12px;} #result li{margin:5px 0;font-size:13px;}
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>多线卡牌原型</h1>
+  <div class="sub">开局 2 条线 · 每轮 3 次行动 · 第 3 轮起可以再开一条</div>
+
+  <div id="hud"></div>
+
+  <div id="asm" class="hidden"></div>
+
+  <details>
+    <summary>规则（第一次玩请展开）</summary>
+    <ul>
+      <li><b>线</b>：每条线有自己的<b>进度</b>（能换成永久分的存款）和<b>耐久</b>（命）。开局给你一条「稳健」和一条「进取」。</li>
+      <li><b>行动</b>：每轮 3 次行动，一次行动 = 给某条线打一场战斗。</li>
+      <li><b>需求</b>：每轮每条线都要交够分数（3 → 17，每轮 +2）。<b>线越多分摊得越薄</b>：两条线时各交全额，第三条线开出来后每条大约交六成（这一轮的总账不变，几条线分）。交不够的部分按缺口扣耐久，扣到 0 这条线就崩了，进度清零。</li>
+      <li><b>战斗</b>：面试官血 11，你的血 9。每回合你出 1 张牌，攻击牌造成伤害，技能牌抽 2 张；面试官每回合还手 3 点 —— <b>每场最多出 3 张牌</b>（血只够挨 3 下）。</li>
+      <li><b>推进</b>：打倒面试官 = 推进 6 分（线卡、先发会再加）。<b>没打倒也有推进</b>：每打 3 点伤害算 1 分（至少 1 分，最多 3 分）—— 输了不白打，只是拿不到满分。</li>
+      <li><b>装备</b>：每条线有 1 个装备槽。第 2 轮和第 4 轮各有一次装配机会，可以给任意一条线装 1 件装备（不花行动），装上就不能换，也可以放弃。4 件装备里 3 件是<b>保命</b>的（扛缺口、回血、少交需求），1 件是<b>加分</b>的（落袋时多 10 分）—— <b>保命装备给最脆的那条线，加分装备给进度最多的那条线</b>。装备效果见装配面板。</li>
+      <li><b>落袋</b>：随时可以对某条线落袋，把全部进度换成永久分，这条线就结束了。落袋早 = 稳但分少，压到后面 = 分多但可能先崩。</li>
+      <li><b>开新线</b>：第 3 轮起花 2 次行动（等于少打 2 场战斗）可以开第 3 条线，自己选线卡。新线本轮不考核，从下一轮起要交进度。<br><b>越早开越强</b>：第 3 轮开有「先发 +4」，第 4 轮 +3，第 5 轮 +2。先发 = 打赢多推进几分 + 每轮少掉耐久，每考核一轮减 1，减到 0 就没了。</li>
+      <li>线越多，每条线分到的行动也越少 —— 3 条线时每条每轮只有 1 场战斗，需求摊薄了但推进也更薄，得靠摊薄 + 先发一起撑。多线并行更久，每条也更脆。</li>
+    </ul>
+  </details>
+
+  <div id="lines"></div>
+
+  <div id="roundbar">
+    <button id="btnEnd" class="primary">结束本轮</button>
+    <span id="roundNote" class="hint"></span>
+  </div>
+
+  <div id="log"></div>
+</div>
+
+<div id="battle" class="hidden">
+  <div class="bpanel">
+    <div class="bhead">
+      <h3 id="bTitle">面试</h3>
+      <div id="bTurn" class="hint"></div>
+    </div>
+    <div class="box foe" id="foeBox">
+      <div class="mrow"><span>面试官</span><span id="foeHpTxt"></span></div>
+      <div class="bar foe"><i id="foeBar"></i></div>
+    </div>
+    <div class="box me" id="meBox">
+      <div class="mrow"><span>你的血</span><span id="myHpTxt"></span></div>
+      <div class="bar hp"><i id="myBar"></i></div>
+    </div>
+    <div class="hint" id="bHint"></div>
+    <div class="hand" id="bHand"></div>
+    <div class="btns"><button id="bQuit" class="danger">放弃（按已打出的伤害结算推进分）</button></div>
+  </div>
+</div>
+
+<div id="result" class="hidden"><div class="box2" id="resultBox"></div></div>
+
+<script>
+'use strict';
+/* ===================== 常量 ===================== */
+const TOTAL_ROUNDS = 8;
+const ACTIONS = 3;
+const HAND_SIZE = 5;
+const HAND_MAX = 6, DRAW_PER_TURN = 1;
+let   FOE_HP = 11;                  // 面试官血量（可调，便于扫参）
+const FOE_DMG = 3;                  // 面试官每还手一次扣 3 点血
+let   MAX_CARDS = 3;                // 每场最多出 3 张牌（血只够挨 3 次还手）
+let   MY_HP = MAX_CARDS * FOE_DMG;  // 你的血 = 9
+const P_CAP = 60;                   // 进度上限
+const Q_START = 3, Q_STEP = 2;      // 每轮需求：3,5,7,9,11,13,15,17
+const PROGRESS_WIN = 6;             // 打倒面试官 = 推进 6 分
+const FAIL_GAIN_MAX = 3;            // 没打倒最多给几分推进
+/* 没打倒也有推进：每打 3 点伤害算 1 分（至少 1 分）—— 输了不白打 */
+function failGain(prog){
+  return Math.max(1, Math.min(FAIL_GAIN_MAX, Math.floor(prog / 3)));
+}
+const MODULE_ROUNDS = [2, 4];        // 装配机会（第几轮各一次）
+const OPEN_LINE_ROUND = 3;          // 第几轮起可以开新线
+const OPEN_LINE_COST = 2;           // 开新线花几次行动
+const HEAD_DECAY = 1;               // 先发值每考核一轮 -1
+let   HEADSTART = [4, 3, 2];        // 开线轮次 → 先发值：第3轮开=4 / 第4轮=3 / 第5轮=2 / 第6轮起=0
+
+/* 两种线，只靠"耐久"和"推进快慢"区分 */
+/* 装备：每个一句纯数字，不引入额外规则
+   —— 全部站在"这条线能不能活下来"这条轴上（实测：敌血 11 后战斗近乎必胜，
+      伤害类/推进类装备全部失效；能救线的装备才有价值） */
+const MODULES = [
+  { id:'armor', name:'厚甲', v:8, kind:'hp',     desc:'耐久 +8 —— 扛住没交够需求时扣的血' },
+  { id:'regen', name:'回春', v:8, kind:'regen',  desc:'每打赢一场战斗，回复 8 点耐久' },
+  { id:'light', name:'轻装', v:2, kind:'demand', desc:'这条线每轮少交 2 分需求 —— 缺口小了就不掉血' },
+  { id:'safe',  name:'稳收', v:10, kind:'settle', desc:'这条线落袋时额外 +10 分 —— 存下的钱变多' }
+];
+
+const LINE_TYPES = [
+  { id:'steady', name:'稳健', hp:18, gapMul:0.5, bonus:0, desc:'耐久 18，没交够时只扣一半耐久' },
+  { id:'rush',   name:'进取', hp:14, gapMul:1,   bonus:2, desc:'耐久 14，但每场推进 +2' }
+];
+
+/* 牌：攻击牌造成伤害，技能牌抽 2 张 */
+const CARDS = [
+  { id:'p1', name:'项目经历', type:'atk',   dmg:3 },
+  { id:'p2', name:'实习经历', type:'atk',   dmg:2 },
+  { id:'p3', name:'核心技能', type:'atk',   dmg:4 },
+  { id:'p4', name:'算法手撕', type:'atk',   dmg:5 },
+  { id:'p5', name:'八股背诵', type:'atk',   dmg:2 },
+  { id:'p6', name:'作品集',   type:'atk',   dmg:3 },
+  { id:'s1', name:'内推',     type:'skill', desc:'抽 2 张' },
+  { id:'s2', name:'反问',     type:'skill', desc:'抽 2 张' }
+];
+
+/* ===================== 状态 ===================== */
+let G = null;
+let b = null;
+
+function qOf(r){ return Q_START + Q_STEP * (r - 1); }
+
+/* 每条线这一轮要交多少。
+   总账 = qOf(r) × DEMAND_LINES，按活着的线数分摊：
+     2 条线 → 各交全额；1 条线 → 交 2 倍（别人崩了不会让你轻松）；
+     3 条线 → 每条交 2/3 门槛（薄，但总账不变）
+   3 条线时每条门槛更薄 → 掉的血更少、线活得更久 → 能多打几轮，
+   但产出被摊薄，所以是取舍不是白送。 */
+let   DEMAND_LINES = 2;   // 总账倍数
+let   SPLIT3 = 0.1;       // 3 条线时门槛再打折的比例（0=不打折）
+function demandFor(r, liveCount){
+  const n = Math.max(1, liveCount);
+  let per = qOf(r) * DEMAND_LINES / n;
+  if(n >= 3) per = per * (1 - SPLIT3);
+  return Math.max(1, Math.floor(per));
+}
+
+function lineType(id){
+  for(let i = 0; i < LINE_TYPES.length; i++){
+    if(LINE_TYPES[i].id === id) return LINE_TYPES[i];
+  }
+  return LINE_TYPES[0];
+}
+
+function headstartFor(r){
+  const i = r - OPEN_LINE_ROUND;
+  if(i < 0 || i >= HEADSTART.length) return 0;
+  return HEADSTART[i];
+}
+
+/* 这条线这一轮实际要交多少分。
+   「轻装」装备让这条线少交一点 —— 缺口小了，没交够时扣的血也就少。 */
+function lineDemand(l){
+  if(!l || !G) return 0;
+  if(l.slot && l.slot.kind === 'demand') return Math.max(1, G.demand - l.slot.v);
+  return G.demand;
+}
+
+function mkLine(type, idx){
+  const t = lineType(type);
+  return {
+    idx:idx, type:t, p:0, hp:t.hp, hpMax:t.hp, decay:2, delta:0,
+    status:'live', deadRound:0, maxP:0, settleGain:0, fresh:false,
+    head:0, headMax:0, slot:null, pCap:P_CAP
+  };
+}
+
+function startGame(){
+  G = {
+    round:1, actions:ACTIONS, score:0, over:false,
+    lines:[ mkLine('steady', 0), mkLine('rush', 1), null ],
+    pickSlot:null,
+    asmReady:false, asmCands:[], pendingModule:null, usedModules:[],
+    logs:[], history:[]
+  };
+  pushLog('开局：一条「稳健」+ 一条「进取」');
+  startRound();
+}
+
+function pushLog(m){
+  if(!G) return;
+  G.logs.push(m);
+  if(G.logs.length > 200) G.logs.shift();
+}
+
+/* ===================== 轮次 ===================== */
+function startRound(){
+  G.actions = ACTIONS;
+  G.lines.forEach(function(l){ if(l && l.status === 'live'){ l.delta = 0; l.fresh = false; } });
+  let live = 0;
+  G.lines.forEach(function(l){ if(l && l.status === 'live') live++; });
+  G.demand = demandFor(G.round, live);
+  G.asmReady = false; G.asmCands = []; G.pendingModule = null;
+  if(MODULE_ROUNDS.indexOf(G.round) >= 0){
+    G.asmReady = true;
+    G.asmCands = MODULES.filter(function(m){ return G.usedModules.indexOf(m.id) < 0; });
+    pushLog('【装配】第 ' + G.round + ' 轮：给一条线装 1 件装备（不花行动，可以放弃）。');
+  }
+  pushLog('—— 第 ' + G.round + ' 轮 —— 每条线本轮需新增 ' + G.demand + ' 分');
+  render();
+}
+
+function liveLines(){ return G.lines.filter(function(l){ return l && l.status === 'live'; }); }
+
+/* 开一条新线：第 OPEN_LINE_ROUND 轮起，花 OPEN_LINE_COST 次行动 */
+function openLine(slotIdx, typeId){
+  if(G.over) return;
+  if(G.round < OPEN_LINE_ROUND) return;
+  if(G.lines[slotIdx]) return;
+  if(G.actions < OPEN_LINE_COST) return;
+  G.actions -= OPEN_LINE_COST;
+  const l = mkLine(typeId, slotIdx);
+  l.fresh = true;
+  l.head = headstartFor(G.round);
+  l.headMax = l.head;
+  G.lines[slotIdx] = l;
+  G.pickSlot = null;
+  pushLog('开了第 ' + (slotIdx + 1) + ' 条线：' + l.type.name + '（' + l.type.desc +
+          '），花 ' + OPEN_LINE_COST + ' 次行动，本轮不考核' +
+          (l.head > 0
+            ? '；先发 +' + l.head + '（打赢多推进 ' + l.head + ' 分，每轮少掉 ' + l.head + ' 耐久，每考核一轮 −1）'
+            : '；开得太晚，没有先发'));
+  render();
+}
+
+/* ===================== 战斗 ===================== */
+function startBattle(i){
+  if(G.over || G.actions < 1) return;
+  const l = G.lines[i];
+  if(!l || l.status !== 'live') return;
+  if(l.fresh) return;              // 新线本轮不考核，打了也白打
+  G.actions--;
+  b = {
+    lineIdx:i, target:lineDemand(l), prog:0, cards:0, myHp:MY_HP,
+    hand:[], deck:[], done:false, over:false, won:false, quit:false,
+    foe:{ hp:FOE_HP, maxHp:FOE_HP }
+  };
+  for(let k = 0; k < CARDS.length; k++) b.deck.push(CARDS[k]);
+  shuffle(b.deck);
+  for(let k = 0; k < HAND_SIZE; k++) drawCard();
+  document.getElementById('battle').classList.remove('hidden');
+  pushLog('遇到面试官，血量 ' + FOE_HP + '（这条线本轮需交 ' + b.target + ' 分）');
+  renderBattle();
+}
+
+function shuffle(a){
+  for(let i = a.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (a.length - 1 + 1));
+    const t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+}
+
+function drawCard(){
+  if(b.hand.length >= HAND_MAX) return;
+  if(b.deck.length === 0){
+    b.deck = CARDS.slice();
+    shuffle(b.deck);
+  }
+  b.hand.push(b.deck.pop());
+}
+function drawN(n){ for(let i = 0; i < n; i++) drawCard(); }
+
+/* 出牌 */
+function playCard(hi){
+  if(!b || b.over || b.done) return;
+  const card = b.hand[hi];
+  if(!card) return;
+  b.hand.splice(hi, 1);
+  b.cards++;
+  const l = G.lines[b.lineIdx];
+
+  if(card.type === 'atk'){
+    const dmg = card.dmg;
+    b.prog += dmg;
+    b.foe.hp -= dmg;
+    floatText('foeBox', '-' + dmg, 'hit-foe');
+    pushLog('出「' + card.name + '」伤害 ' + dmg);
+  } else {
+    drawN(2);
+    pushLog('出「' + card.name + '」' + card.desc + '（这回合不打伤害）');
+  }
+
+  checkBattleEnd();
+  if(b && !b.done) enemyTurn();
+  if(b) renderBattle();
+}
+
+/* 面试官回合 */
+function enemyTurn(){
+  b.myHp = Math.max(0, b.myHp - FOE_DMG);
+  pushLog('　面试官还手，你的血 -' + FOE_DMG);
+  floatText('meBox', '-' + FOE_DMG, 'hit-me');
+  drawN(DRAW_PER_TURN);
+  checkBattleEnd();
+}
+
+function checkBattleEnd(){
+  if(!b || b.done) return;
+  if(b.foe.hp <= 0){ b.done = true; b.over = true; b.won = true; endBattle(); return; }
+  if(b.myHp <= 0){ b.done = true; b.over = true; b.won = false; endBattle(); return; }
+}
+
+function quitBattle(){
+  if(!b || b.over) return;
+  b.over = true; b.won = false; b.quit = true;
+  endBattle();
+}
+
+/* 飘字反馈 */
+function floatText(boxId, text, cls){
+  const box = document.getElementById(boxId);
+  if(!box) return;
+  const el = document.createElement('div');
+  el.className = 'floater ' + (cls || '');
+  el.textContent = text;
+  box.appendChild(el);
+  setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); }, 950);
+}
+
+/* 战斗结算：打赢 = 推进固定分（加上线卡与先发加成） */
+function endBattle(){
+  const l = G.lines[b.lineIdx];
+  let gained = 0;
+  if(b.won){
+    gained = PROGRESS_WIN + (l.type.bonus || 0) + (l.head || 0)
+           + (l.slot && l.slot.kind === 'win' ? l.slot.v : 0);
+  } else {
+    gained = failGain(b.prog);
+  }
+  if(b.won && l.slot && l.slot.kind === 'regen' && l.hp > 0){
+    const before = l.hp;
+    l.hp = Math.min(l.hpMax, l.hp + l.slot.v);
+    if(l.hp > before) pushLog(l.type.name + ' 回春：耐久 +' + (l.hp - before));
+  }
+  l.p = Math.min(l.pCap, l.p + gained);
+  l.delta += gained;
+  l.maxP = Math.max(l.maxP, l.p);
+
+  pushLog('战斗结束：打掉 ' + b.prog + '/' + b.foe.maxHp + ' 血，' +
+    (b.won ? ('用 ' + b.cards + ' 张牌打倒，推进 +' + gained +
+              (((l.type.bonus || 0) || (l.head || 0)) ? '（含线卡/先发加成）' : ''))
+           : ('没打倒（打掉 ' + b.prog + ' 血），推进 +' + gained + '（没白打）')) +
+    '，本轮需交 ' + b.target);
+  b = null;
+  document.getElementById('battle').classList.add('hidden');
+  render();
+}
+
+/* ===================== 装配 ===================== */
+function applyModule(mid, lineIdx){
+  const l = G.lines[lineIdx];
+  if(!l || l.status !== 'live' || !G.asmReady || l.slot) return;
+  const m = MODULES.filter(function(x){ return x.id === mid; })[0];
+  if(!m || G.usedModules.indexOf(mid) >= 0) return;
+  l.slot = m;
+  G.usedModules.push(mid);
+  if(m.kind === 'hp'){ l.hpMax += m.v; l.hp += m.v; }
+  if(m.kind === 'cap'){ l.pCap += m.v; }
+  G.asmReady = false;
+  G.pendingModule = null;
+  pushLog(l.type.name + ' 装上「' + m.name + '」：' + m.desc);
+  render();
+}
+
+/* ===================== 落袋 / 轮末 ===================== */
+function settle(i){
+  const l = G.lines[i];
+  if(!l || l.status !== 'live' || l.p <= 0) return;
+  /* 「稳收」：这条线落袋时额外加分 */
+  const bonus = (l.slot && l.slot.kind === 'settle') ? l.slot.v : 0;
+  const gain = l.p + bonus;
+  G.score += gain;
+  l.settleGain = gain;
+  l.status = 'settled';
+  G.history.push(l.type.name + ' 落袋 +' + gain + ' 分' + (bonus ? '（含稳收 +' + bonus + '）' : ''));
+  pushLog(l.type.name + ' 落袋 +' + gain + ' 分，这条线结束' + (bonus ? '（稳收 +' + bonus + '）' : ''));
+  render();
+}
+
+function endRound(){
+  if(G.over) return;
+  const q = G.demand;
+  G.lines.forEach(function(l){
+    if(!l || l.status !== 'live') return;
+    if(l.fresh){
+      pushLog(l.type.name + ' 是刚开的新线，本轮不考核');
+      return;
+    }
+    const need = lineDemand(l);          /* 「轻装」让这条线少交一点 */
+    const gap = Math.max(0, need - l.delta);
+    if(gap > 0){
+      const dmg = Math.round(gap * (l.type.gapMul || 1));
+      l.hp -= dmg;
+      pushLog(l.type.name + ' 未达标，缺 ' + gap + ' 分，耐久 -' + dmg);
+    }
+    const head = l.head || 0;
+    const dec = Math.max(0, l.decay - head);
+    l.hp -= dec;
+    if(head > 0){
+      pushLog(l.type.name + ' 先发 +' + head + '：本轮衰减 ' + l.decay + ' → ' + dec);
+      l.head = Math.max(0, head - HEAD_DECAY);
+    }
+    if(l.hp <= 0){
+      l.hp = 0; l.status = 'dead'; l.deadRound = G.round;
+      pushLog(l.type.name + ' 崩了！当时进度 ' + l.p + ' 分全部清零');
+      l.p = 0;
+    }
+  });
+  if(G.round >= TOTAL_ROUNDS){ finish(); return; }
+  if(!G.lines.some(function(l){ return l && l.status === 'live'; })){
+    pushLog('没有还能推进的线了，提前收工。');
+    finish();
+    return;
+  }
+  G.round++;
+  startRound();
+}
+
+function finish(){
+  G.over = true;
+  const notes = [];
+  G.history.forEach(function(h){ notes.push(h + '。'); });
+  G.lines.forEach(function(l){
+    if(!l) return;
+    if(l.status === 'settled') notes.push(l.type.name + ' 落了袋，拿了 ' + l.settleGain + ' 分。');
+    else if(l.status === 'dead') notes.push(l.type.name + ' 第 ' + l.deadRound + ' 轮崩掉，白干。');
+    else notes.push(l.type.name + ' 到最后没落袋，进度 ' + l.p + ' 分没换成永久分。');
+  });
+  const dead = G.lines.filter(function(l){ return l && l.status === 'dead'; });
+  if(dead.length){
+    const w = dead.sort(function(a, b){ return b.maxP - a.maxP; })[0];
+    notes.push('最可惜的是 ' + w.type.name + '：进度最高到过 ' + w.maxP + ' 分，崩之前没落袋。');
+  }
+  const unused = MODULES.filter(function(m){ return G.usedModules.indexOf(m.id) < 0; });
+  if(unused.length) notes.push('没装过的装备：' + unused.map(function(m){ return m.name; }).join('、') + '。');
+  const rank = G.score >= 110 ? 'S' : G.score >= 80 ? 'A' : G.score >= 55 ? 'B' : G.score >= 30 ? 'C' : 'D';
+  document.getElementById('resultBox').innerHTML =
+    '<h2>一局结束 · 评级 ' + rank + '</h2><div class="big">' + G.score + ' 分</div>' +
+    '<ul>' + notes.map(function(n){ return '<li>' + n + '</li>'; }).join('') + '</ul>' +
+    '<div class="hint">该验什么：行动分给哪条线？什么时候落袋？第几轮开新线？</div>' +
+    '<div style="margin-top:14px"><button id="again" class="primary">再来一局</button></div>';
+  document.getElementById('result').classList.remove('hidden');
+  document.getElementById('again').onclick = function(){
+    document.getElementById('result').classList.add('hidden');
+    startGame();
+  };
+}
+
+/* ===================== 渲染 ===================== */
+function render(){
+  if(!G) return;
+  const q = G.demand;
+  let pips = '';
+  for(let i = 0; i < ACTIONS; i++) pips += '<span class="pip' + (i < G.actions ? ' on' : '') + '">●</span>';
+  document.getElementById('hud').innerHTML =
+    '<div class="hudbox">第 <b>' + G.round + '</b> / ' + TOTAL_ROUNDS + ' 轮</div>' +
+    '<div class="hudbox">行动 <span class="pips">' + pips + '</span></div>' +
+    '<div class="hudbox">总分 <b>' + G.score + '</b></div>' +
+    '<div class="hudbox">本轮需求 <b>' + q + '</b> 分/条线</div>' +
+    '<div class="hudbox">在推 <b>' + liveLines().length + '</b> 条线</div>';
+
+  /* 装配面板 */
+  const asm = document.getElementById('asm');
+  if(G.asmReady && G.asmCands.length){
+    asm.classList.remove('hidden');
+    asm.className = 'panel asm';
+    asm.innerHTML = '<b>装配机会（第 ' + G.round + ' 轮）：给一条线装 1 件装备</b>' +
+      '<div class="hint">不花行动，装上不能换。先点装备，再点线卡上的空槽位。也可以放弃。</div><div class="cards">' +
+      G.asmCands.map(function(m){
+        return '<div class="mcard' + (G.pendingModule === m.id ? ' sel' : '') + '" data-mid="' + m.id + '">' +
+          '<b>' + m.name + '</b><span class="md blk">' + m.desc + '</span></div>';
+      }).join('') + '</div>' +
+      '<div style="margin-top:8px"><button id="skipAsm">放弃这次机会</button></div>';
+    asm.querySelectorAll('.mcard').forEach(function(el){
+      el.onclick = function(){
+        const id = el.getAttribute('data-mid');
+        G.pendingModule = (G.pendingModule === id) ? null : id;
+        render();
+      };
+    });
+    document.getElementById('skipAsm').onclick = function(){
+      G.asmReady = false; G.pendingModule = null;
+      pushLog('放弃了这次装配');
+      render();
+    };
+  } else {
+    asm.classList.add('hidden');
+  }
+
+  /* 线卡 */
+  const box = document.getElementById('lines');
+  box.innerHTML = '';
+  G.lines.forEach(function(l, i){
+    if(!l){ box.appendChild(renderEmptySlot(i)); return; }
+    const el = document.createElement('div');
+    el.className = 'line';
+    if(l.status === 'dead') el.className = 'line dead';
+    else if(l.status === 'settled') el.className = 'line settled';
+    const live = l.status === 'live';
+    const need = live ? lineDemand(l) : q;   /* 「轻装」让这条线少交 */
+    const gap = live ? Math.max(0, need - l.delta) : 0;
+    const head = l.head || 0;
+    const effDecay = Math.max(0, l.decay - head);
+    const canFight = live && G.actions >= 1 && !G.over && !l.fresh;
+    const canSettle = live && l.p > 0;
+    const statusTag = live ? '<span class="tag live">进行中</span>'
+      : (l.status === 'settled' ? '<span class="tag settled">已落袋</span>' : '<span class="tag dead">已崩</span>');
+
+    el.innerHTML =
+      '<div class="lhead"><span class="lname">' + l.type.name + '</span>' +
+        '<span class="tag type">' + l.type.desc + '</span>' +
+        (head > 0 ? '<span class="tag head">先发 +' + head + '</span>' : '') + statusTag + '</div>' +
+      '<div class="meter"><div class="mrow"><span>进度</span><span>' + l.p + ' / ' + l.pCap + '</span></div>' +
+        '<div class="bar p"><i style="width:' + (l.p / l.pCap * 100) + '%"></i></div></div>' +
+      '<div class="meter"><div class="mrow"><span>耐久</span><span>' + l.hp + ' / ' + l.hpMax + '</span></div>' +
+        '<div class="bar hp' + (l.hp <= 4 ? ' low' : '') + '"><i style="width:' + (l.hp / l.hpMax * 100) + '%"></i></div></div>' +
+      '<div class="slots"><div class="slot' + (l.slot ? ' has' : '') +
+        (G.pendingModule && !l.slot && live ? ' pick' : '') + '" id="slot' + i + '"' +
+        (l.slot ? ' title="' + l.slot.name + '：' + l.slot.desc + '"' : '') + '>' +
+        (l.slot ? l.slot.name : (G.pendingModule && live ? '装这里' : '装备槽（空）')) + '</div></div>' +
+      '<div class="stat">' + (live
+          ? '本轮 <b>' + l.delta + ' / ' + need + '</b>（还缺 <b>' + gap + '</b>）· 每轮掉耐久 <b>' + effDecay + '</b>' +
+            (head > 0 ? ' · 先发 <b>+' + head + '</b>（打赢多推进 ' + head + ' 分）' : '')
+          : (l.status === 'settled' ? '已落袋 ' + l.settleGain + ' 分' : '第 ' + l.deadRound + ' 轮崩掉')) + '</div>' +
+      (live
+        ? '<div class="btns">' +
+            '<button id="fight' + i + '"' + (canFight ? '' : ' disabled') + '>' +
+              (l.fresh ? '新线本轮不考核' : '去打一场（1 行动）') + '</button>' +
+            '<button id="set' + i + '" class="settle"' + (canSettle ? '' : ' disabled') + '>落袋 +' +
+              (l.p + ((l.slot && l.slot.kind === 'settle') ? l.slot.v : 0)) + '</button>' +
+          '</div>'
+        : '');
+    box.appendChild(el);
+    const sl = document.getElementById('slot' + i);
+    if(sl && sl.className.indexOf('pick') >= 0) sl.onclick = function(){ applyModule(G.pendingModule, i); };
+    const fb = document.getElementById('fight' + i); if(fb) fb.onclick = function(){ startBattle(i); };
+    const sb = document.getElementById('set' + i);   if(sb) sb.onclick = function(){ settle(i); };
+  });
+
+  document.getElementById('btnEnd').disabled = G.over;
+  document.getElementById('roundNote').textContent = G.actions > 0
+    ? '还剩 ' + G.actions + ' 次行动（每次行动 = 打一场战斗）。结束本轮会按缺口扣耐久。'
+    : '行动用完了，点「结束本轮」。';
+
+  const log = document.getElementById('log');
+  log.innerHTML = G.logs.slice().reverse().map(function(m){ return '<div>' + m + '</div>'; }).join('');
+}
+
+/* 空线位：到时间可以花行动开一条新线 */
+function renderEmptySlot(i){
+  const el = document.createElement('div');
+  el.className = 'line slot-empty';
+  const canOpen = G.round >= OPEN_LINE_ROUND && G.actions >= OPEN_LINE_COST && !G.over;
+  const pickingHere = G.pickSlot === i;
+
+  let html = '<div class="lhead"><span class="lname">线位 ' + (i + 1) + '</span>' +
+    '<span class="tag live">未开</span></div>';
+  if(G.round < OPEN_LINE_ROUND){
+    html += '<div class="stat">第 ' + OPEN_LINE_ROUND + ' 轮起可以开。</div>';
+  } else if(pickingHere){
+    html += '<div class="stat">选一种线开这条线：</div><div class="cards">' +
+      LINE_TYPES.map(function(t){
+        return '<div class="mcard" data-open="' + i + '" data-tid="' + t.id + '"><b>' + t.name + '</b>' +
+          '<span class="md blk">' + t.desc + '</span></div>';
+      }).join('') + '</div>' +
+      '<div class="btns"><button id="cancelOpen">取消</button></div>';
+  } else {
+    const hsNow = headstartFor(G.round), hsNext = headstartFor(G.round + 1);
+    html += '<div class="stat">花 ' + OPEN_LINE_COST +
+            ' 次行动（等于少打 ' + OPEN_LINE_COST + ' 场战斗）开一条新线，新线本轮不考核。<br>' +
+            (hsNow > 0
+              ? '现在开 = <b>先发 +' + hsNow + '</b>（打赢多推进 ' + hsNow + ' 分，每轮少掉 ' + hsNow +
+                ' 耐久，每考核一轮 −1）。再晚一轮开只剩 +' + hsNext + '。<br>'
+              : '现在开<b>没有先发</b>（越早开先发越大）。<br>') +
+            '现在行动还剩 <b>' + G.actions + '</b> 次。</div>' +
+      '<div class="btns"><button id="open' + i + '"' + (canOpen ? '' : ' disabled') + '>开一条新线（' + OPEN_LINE_COST + ' 行动）</button></div>';
+  }
+  el.innerHTML = html;
+
+  const ob = el.querySelector('#open' + i);
+  if(ob) ob.onclick = function(){ G.pickSlot = i; render(); };
+  const cb = el.querySelector('#cancelOpen');
+  if(cb) cb.onclick = function(){ G.pickSlot = null; render(); };
+  el.querySelectorAll('[data-open]').forEach(function(m){
+    m.onclick = function(){ openLine(parseInt(m.getAttribute('data-open'), 10), m.getAttribute('data-tid')); };
+  });
+  return el;
+}
+
+function renderBattle(){
+  if(!b) return;
+  const l = G.lines[b.lineIdx];
+  document.getElementById('bTitle').textContent = '对「' + l.type.name + '」的战斗' +
+    (l.head > 0 ? '（先发 +' + l.head + '：打赢多推进 ' + l.head + ' 分）' : '');
+  document.getElementById('bTurn').textContent = '还能出 ' + (MAX_CARDS - b.cards) + ' 张牌';
+  document.getElementById('foeHpTxt').textContent = Math.max(0, b.foe.hp) + ' / ' + b.foe.maxHp;
+  document.getElementById('foeBar').style.width = Math.max(0, b.foe.hp / b.foe.maxHp * 100) + '%';
+  document.getElementById('myHpTxt').textContent = b.myHp + ' / ' + MY_HP;
+  document.getElementById('myBar').style.width = (b.myHp / MY_HP * 100) + '%';
+  document.getElementById('myBar').parentNode.className = 'bar hp' + (b.myHp <= 4 ? ' low' : '');
+  document.getElementById('bHint').textContent = '本场最多出 ' + MAX_CARDS + ' 张牌。每回合出 1 张：攻击牌造成伤害，技能牌抽 2 张但不造成伤害。面试官每回合还手 3 点，你的血只够挨 ' + MAX_CARDS + ' 下。' + MAX_CARDS + ' 张牌打完：打倒 = 推进 ' + PROGRESS_WIN + ' 分；没打倒也有推进（每打 3 点伤害算 1 分，至少 1 分），输了不白打。';
+
+  const hand = document.getElementById('bHand');
+  hand.innerHTML = '';
+  b.hand.forEach(function(c, i){
+    const d = document.createElement('div');
+    d.className = 'card ' + c.type;
+    var realDmg = (c.type === 'atk') ? c.dmg : 0;
+    d.innerHTML = '<div class="cn">' + c.name + '</div><div class="ce">' +
+      (c.type === 'atk' ? '伤害 ' + realDmg : c.desc) + '</div>';
+    d.onclick = function(){ playCard(i); };
+    hand.appendChild(d);
+  });
+}
+
+document.getElementById('btnEnd').onclick = function(){ endRound(); };
+document.getElementById('bQuit').onclick = function(){ quitBattle(); };
+startGame();
+</script>
+</body>
+</html>
