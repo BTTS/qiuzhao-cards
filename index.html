@@ -39,9 +39,13 @@
   .meter{margin:6px 0;}
   .mrow{display:flex;justify-content:space-between;font-size:12px;margin-bottom:2px;}
   .bar{height:12px;border:1.5px solid var(--ink);border-radius:6px;background:#F1EEE4;overflow:hidden;}
-  .bar i{display:block;height:100%;}
-  .bar.p i{background:var(--blue);} .bar.hp i{background:var(--green);}
-  .bar.hp.low i{background:var(--red);} .bar.foe i{background:var(--red);}
+  .bar i{display:block;height:100%;flex:0 0 auto;}
+  .bar.p i{background:var(--blue);} .bar.foe i{background:var(--red);}
+  /* 金条 = 本轮这条线已经交了多少分（需求完成度） */
+  .bar.q i{background:var(--gold);}
+  /* 耐久条：绿段 = 当前耐久，黄段叠在绿段右端 = 本轮预计掉的血（黄满即归零） */
+  .bar.hp i{background:var(--green);}
+  .bar.hp.low i{background:var(--red);}
   .stat{font-size:12px;color:var(--dim);margin-top:6px;}
   .stat b{color:var(--ink);}
   .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;}
@@ -109,7 +113,7 @@
     <ul>
       <li><b>线</b>：每条线有自己的<b>进度</b>（能换成永久分的存款）和<b>耐久</b>（命）。开局给你一条「稳健」和一条「进取」。</li>
       <li><b>行动</b>：每轮 3 次行动，一次行动 = 给某条线打一场战斗。</li>
-      <li><b>需求</b>：每轮每条线都要交够分数（3 → 17，每轮 +2）。<b>线越多分摊得越薄</b>：两条线时各交全额，第三条线开出来后每条大约交六成（这一轮的总账不变，几条线分）。交不够的部分按缺口扣耐久，扣到 0 这条线就崩了，进度清零。</li>
+      <li><b>需求</b>：每轮每条线都要交够分数（3 → 17，每轮 +2）。<b>线越多分摊得越薄</b>：两条线时各交全额，第三条线开出来后每条大约交六成（这一轮的总账不变，几条线分）。交不够的部分按缺口扣耐久，扣到 0 这条线就崩了，进度清零。线卡上的<b>金条</b>就是本轮这条线已经交了多少分。</li>
       <li><b>战斗</b>：面试官血 11，你的血 9。每回合你出 1 张牌，攻击牌造成伤害，技能牌抽 2 张；面试官每回合还手 3 点 —— <b>每场最多出 3 张牌</b>（血只够挨 3 下）。</li>
       <li><b>推进</b>：打倒面试官 = 推进 6 分（线卡、先发会再加）。<b>没打倒也有推进</b>：每打 3 点伤害算 1 分（至少 1 分，最多 3 分）—— 输了不白打，只是拿不到满分。</li>
       <li><b>装备</b>：每条线有 1 个装备槽。第 2 轮和第 4 轮各有一次装配机会，可以给任意一条线装 1 件装备（不花行动），装上就不能换，也可以放弃。4 件装备里 3 件是<b>保命</b>的（扛缺口、回血、少交需求），1 件是<b>加分</b>的（落袋时多 10 分）—— <b>保命装备给最脆的那条线，加分装备给进度最多的那条线</b>。装备效果见装配面板。</li>
@@ -596,12 +600,20 @@ function render(){
     const statusTag = live ? '<span class="tag live">进行中</span>'
       : (l.status === 'settled' ? '<span class="tag settled">已落袋</span>' : '<span class="tag dead">已崩</span>');
 
+    /* 金条：本轮这条线已经交了多少分 */
+    const qPct = need > 0 ? Math.max(0, Math.min(100, l.delta / need * 100)) : 0;
+
     el.innerHTML =
       '<div class="lhead"><span class="lname">' + l.type.name + '</span>' +
         '<span class="tag type">' + l.type.desc + '</span>' +
         (head > 0 ? '<span class="tag head">先发 +' + head + '</span>' : '') + statusTag + '</div>' +
       '<div class="meter"><div class="mrow"><span>进度</span><span>' + l.p + ' / ' + l.pCap + '</span></div>' +
         '<div class="bar p"><i style="width:' + (l.p / l.pCap * 100) + '%"></i></div></div>' +
+      (live
+        ? '<div class="meter"><div class="mrow"><span>本轮新增</span><span>' +
+          (l.fresh ? '本轮不考核' : (l.delta + ' / ' + need)) + '</span></div>' +
+          '<div class="bar q"><i style="width:' + qPct.toFixed(1) + '%"></i></div></div>'
+        : '') +
       '<div class="meter"><div class="mrow"><span>耐久</span><span>' + l.hp + ' / ' + l.hpMax + '</span></div>' +
         '<div class="bar hp' + (l.hp <= 4 ? ' low' : '') + '"><i style="width:' + (l.hp / l.hpMax * 100) + '%"></i></div></div>' +
       '<div class="slots"><div class="slot' + (l.slot ? ' has' : '') +
@@ -609,8 +621,10 @@ function render(){
         (l.slot ? ' title="' + l.slot.name + '：' + l.slot.desc + '"' : '') + '>' +
         (l.slot ? l.slot.name : (G.pendingModule && live ? '装这里' : '装备槽（空）')) + '</div></div>' +
       '<div class="stat">' + (live
-          ? '本轮 <b>' + l.delta + ' / ' + need + '</b>（还缺 <b>' + gap + '</b>）· 每轮掉耐久 <b>' + effDecay + '</b>' +
-            (head > 0 ? ' · 先发 <b>+' + head + '</b>（打赢多推进 ' + head + ' 分）' : '')
+          ? (l.fresh
+              ? '新线本轮不考核，下轮起要交 <b>' + need + '</b> 分' + (head > 0 ? ' · 先发 <b>+' + head + '</b>' : '')
+              : '本轮 <b>' + l.delta + ' / ' + need + '</b>（还缺 <b>' + gap + '</b>）· 每轮掉耐久 <b>' + effDecay + '</b>' +
+                (head > 0 ? ' · 先发 <b>+' + head + '</b>（打赢多推进 ' + head + ' 分）' : ''))
           : (l.status === 'settled' ? '已落袋 ' + l.settleGain + ' 分' : '第 ' + l.deadRound + ' 轮崩掉')) + '</div>' +
       (live
         ? '<div class="btns">' +
